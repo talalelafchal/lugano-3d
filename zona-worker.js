@@ -1,0 +1,2 @@
+import { costruisci, apriZona } from './zona.js';
+onmessage = async ({ data: { id, url, p } }) => { try { const r = await fetch(url); if (!r.ok) throw Error(r.status); const d = await apriZona(await r.json()); p.numeri = d.m.map(m => p.num[m[0]] ?? ['0', 0, 0, 1, 0]); const { out, tr } = await costruisci(d, p); postMessage({ id, out }, tr); } catch (e) { postMessage({ id, errore: String(e?.stack ?? e) }); } };

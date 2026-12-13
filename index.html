@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<title>Lugano in 3D</title>
+<meta name="claude:search" content="Mappa 3D navigabile di tutto il Comune di Lugano, da Carona alla Valcolla, con terreno, immagini aeree, edifici e mappali ufficiali swisstopo. Si vola o si cammina, si cerca un mappale, un indirizzo o un quartiere e si toccano gli edifici per leggerne i dati del registro.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#161616);--ink:light-dark(#111,#f3f3f3);--mut:light-dark(#5c5c5c,#adadad);--line:light-dark(#dcdcdc,#383838);--hov:light-dark(#f1f1f1,#282828);--red:light-dark(#d8001f,#ff4d5e);--redbg:#d8001f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#b9cfdf}
+body{color:var(--ink);font:15px/1.4 "Helvetica Neue",Helvetica,Arial,sans-serif}
+canvas{display:block;touch-action:none}#vista{position:fixed;inset:0;outline:none}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.card{background:var(--bg);box-shadow:0 2px 14px #0004;border-radius:4px}
+#cerca{position:fixed;left:16px;top:16px;width:min(340px,calc(100vw - 32px));z-index:3}
+#cerca h1{margin:0;padding:12px 14px 0;font-size:26px;line-height:1.05;letter-spacing:-.02em}
+#q{width:100%;height:48px;border:0;background:none;padding:0 14px;font-size:16px}
+#q::placeholder{color:var(--mut)}#q:focus{outline:none}#cerca:focus-within{box-shadow:0 0 0 3px var(--red),0 2px 14px #0004}
+#vai{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px 10px;padding:10px 14px}#vai label{font-weight:700;white-space:nowrap}
+#sez{grid-column:2/4}#nm,#sez{width:100%;height:44px;padding:0 10px;font-size:16px;background:var(--bg);border:1px solid var(--mut);border-radius:4px}#nm::placeholder{color:var(--mut)}#nm[aria-invalid=true]{border-color:var(--red)}
+#vai button{height:44px;padding:0 18px;border:0;border-radius:4px;background:var(--redbg);color:#fff;font-weight:700}
+#nmsg{margin:0;padding:0 14px 10px;color:var(--red);font-size:14px}#nmsg:empty{display:none}#q{border-top:1px solid var(--line)}
+#ris{margin:0;padding:0;list-style:none;max-height:min(320px,45vh);overflow:auto}
+#ris:not(:empty){border-top:1px solid var(--line)}
+#ris li{padding:10px 14px;cursor:pointer;display:flex;gap:10px;justify-content:space-between}
+#ris li[aria-selected=true],#ris li:hover{background:var(--hov)}#ris small{color:var(--mut);text-align:right}
+#info{position:fixed;right:16px;top:16px;width:340px;max-height:calc(100vh - 190px);overflow:auto;z-index:2;padding:14px 16px 16px}
+#info[hidden]{display:none}
+#info h2{margin:0 36px 2px 0;font-size:22px;line-height:1.15;letter-spacing:-.01em;overflow-wrap:anywhere}
+#info p{margin:0 0 10px;color:var(--mut)}
+#info h3{margin:16px 0 4px;font-size:15px}
+.mapp{display:flex;align-items:baseline;gap:10px;width:100%;border:0;background:var(--redbg);color:#fff;border-radius:4px;padding:8px 12px;margin:10px 0;text-align:left}
+.mapp b{font-size:30px;line-height:1;letter-spacing:-.02em}
+dl{margin:0;display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr)}
+dt,dd{margin:0;padding:5px 0;border-top:1px solid var(--line)}dt{color:var(--mut);padding-right:10px}dd{overflow-wrap:anywhere}
+.ed{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:10px 0;min-height:44px}
+button.ed:hover{background:var(--hov)}.ed small{color:var(--mut);display:block}
+#info a{color:var(--red);display:inline-block;padding:10px 0 0}
+.rend{display:block;width:100%;border-radius:4px}#info .nota{margin:12px 0 0;font-size:13px}
+#chiudi{position:absolute;right:6px;top:6px;width:44px;height:44px;border:0;background:none;font-size:24px;line-height:1}
+#sotto{position:fixed;left:16px;bottom:34px;z-index:2;display:flex;gap:8px;align-items:flex-end;pointer-events:none}#sotto>*{pointer-events:auto}
+#sotto summary{padding:0 14px;line-height:44px;font-weight:700;cursor:pointer;list-style:none}#sotto summary::-webkit-details-marker{display:none}
+#sotto summary::after{content:"+";float:right;margin-left:24px}#sotto [open] summary::after{content:"−"}
+#strati div{padding:0 14px 10px;width:270px}#luce>div{padding:0 14px 12px;width:310px}#strati label,#luce .spunta{display:flex;align-items:center;gap:10px;min-height:36px;cursor:pointer}
+#sotto input[type=checkbox]{width:18px;height:18px;accent-color:var(--redbg)}#strati p{margin:6px 0 0;font-size:13px;color:var(--mut)}
+#luce fieldset{border:0;margin:0;padding:0}#luce fieldset:disabled{opacity:.5}#luce .riga{display:flex;justify-content:space-between;align-items:baseline;margin-top:6px}#luce output{font-weight:700;font-size:20px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+#luce input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--redbg);display:block}
+.fila{display:flex;gap:6px;margin:4px 0}.fila button{flex:1;min-height:36px;padding:0 6px;border:1px solid var(--mut);border-radius:4px;background:none;white-space:nowrap}.fila button:hover{background:var(--hov)}.fila button[aria-pressed=true]{background:var(--redbg);border-color:var(--redbg);color:#fff}
+#s-stato p{margin:8px 0 0;font-size:14px}#s-stato p+p{color:var(--mut);font-size:13px}
+#nav{position:fixed;right:16px;bottom:34px;z-index:2;display:flex;gap:8px;align-items:flex-end}
+#nav .card{display:flex;overflow:hidden}#nav button{height:44px;min-width:44px;border:0;background:none;padding:0 13px;font-weight:700}
+#nav button:hover{background:var(--hov)}#nav button+button{border-left:1px solid var(--line)}
+#piedi[aria-pressed=true]{background:var(--redbg)!important;color:#fff}#ago{display:block;transition:none}
+#aiuto{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:2;padding:9px 14px;font-size:14px;max-width:calc(100vw - 32px);transition:opacity .4s;pointer-events:none}
+#aiuto.via{opacity:0}body:has(#sotto [open]) #aiuto{display:none}
+#fonti{position:fixed;left:0;right:0;bottom:0;padding:4px 16px;font-size:13px;line-height:18px;background:#111c;color:#fff;z-index:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#fonti a{color:#fff}
+#carica{position:fixed;inset:0;z-index:9;background:#d8001f;color:#fff;display:flex;flex-direction:column;justify-content:flex-end;padding:6vmin}
+#carica strong{font-size:clamp(44px,11vw,150px);line-height:.95;letter-spacing:-.045em}#carica span{margin:18px 0 10px;font-size:17px}
+#carica i{display:block;height:6px;background:#fff4}#carica i b{display:block;height:100%;width:0;background:#fff}
+@media(max-width:760px){
+#cerca{left:10px;top:10px;width:calc(100vw - 20px)}#cerca h1{display:none}
+#info{left:0;right:0;top:auto;bottom:0;width:auto;max-height:52vh;border-radius:12px 12px 0 0;z-index:4}
+#sotto{left:10px;right:10px;bottom:84px;align-items:flex-end}#luce[open]{flex:1}#luce>div{width:auto}#sotto:has(#luce[open]) #strati{display:none}#nav{right:10px;left:10px;justify-content:space-between}#aiuto{bottom:140px;width:max-content}}
+@media(prefers-reduced-motion:reduce){#aiuto{transition:none}}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head><body>
+<div id="vista" tabindex="0" aria-label="Mappa 3D di Lugano"></div>
+<div id="cerca" class="card"><h1>Lugano in 3D</h1>
+<form id="vai" novalidate><label for="nm">Mappale n.</label><input id="nm" type="text" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="es. 1020" value="488" aria-describedby="nmsg"><button>Vai</button><label for="sez">Sezione</label><select id="sez" aria-describedby="nmsg"><option value="TI79710">Pregassona</option></select></form><p id="nmsg" role="status"></p>
+<input id="q" type="search" autocomplete="off" placeholder="Cerca indirizzo, quartiere o EGID" aria-label="Cerca indirizzo, quartiere o EGID" role="combobox" aria-expanded="false" aria-controls="ris"><ul id="ris" role="listbox"></ul></div>
+<aside id="info" class="card" aria-live="polite" hidden></aside>
+<div id="sotto"><details id="strati" class="card" name="pannello"><summary>Livelli</summary><div>
+<label><input type="checkbox" id="l-edifici" checked>Edifici</label>
+<label><input type="checkbox" id="l-progetto" checked>Progetto sul mappale 488</label>
+<label><input type="checkbox" id="l-finestre" checked>Finestre e colori facciate</label>
+<label><input type="checkbox" id="l-confini" checked>Confini dei mappali</label>
+<label><input type="checkbox" id="l-numeri" checked>Numeri dei mappali</label>
+<label><input type="checkbox" id="l-quartiere" checked>Limiti e nomi dei quartieri</label>
+<label><input type="checkbox" id="l-alberi" checked>Alberi</label>
+<p>Finestre e colori delle facciate sono illustrativi: swisstopo fornisce la forma degli edifici, non le facciate. Da lontano gli edifici sono blocchi semplificati.</p></div></details>
+<details id="luce" class="card" name="pannello"><summary>Sole e ombre</summary><div>
+<label class="spunta"><input type="checkbox" id="s-on">Mostra sole e ombre</label>
+<fieldset id="s-campi" disabled><div class="riga"><label for="s-ora">Ora</label><output id="s-ot" for="s-ora">12:00</output></div><input type="range" id="s-ora" min="0" max="1438" step="2" value="720">
+<div class="riga"><label for="s-giorno">Giorno</label><output id="s-gt" for="s-giorno"></output></div><input type="range" id="s-giorno" min="1" max="365" step="1" value="172">
+<div class="fila" id="s-date" role="group" aria-label="Date tipiche"></div>
+<div class="fila"><button type="button" id="s-dì" aria-pressed="false">▶ Giornata</button><button type="button" id="s-anno" aria-pressed="false">▶ Anno</button></div></fieldset>
+<div id="s-stato" hidden><p id="s-sole"></p><p id="s-monti"></p><p>Le ombre già impresse nella foto aerea sono attenuate, non eliminate.</p></div></div></details></div>
+<div id="aiuto" class="card"></div>
+<div id="nav"><div class="card"><button id="piedi" aria-pressed="false">A piedi</button><button id="casa">Panoramica</button></div>
+<div class="card"><button id="meno" aria-label="Allontana">−</button><button id="piu" aria-label="Avvicina">+</button><button id="nord" aria-label="Orienta a nord" title="Orienta a nord"><svg id="ago" width="18" height="26" viewBox="0 0 18 26"><path d="M9 0l6 13H3z" fill="#d8001f"/><path d="M9 26l6-13H3z" fill="#999"/></svg></button></div></div>
+<footer id="fonti">© <a href="https://www.swisstopo.admin.ch" target="_blank" rel="noopener">swisstopo</a> (swissALTI3D, SWISSIMAGE 2024, swissBUILDINGS3D 3.0, swissSURFACE3D) · UST, Registro edifici · CadastralWebMap, Cantone Ticino. Senza valore legale.</footer>
+<div id="carica"><strong>Lugano</strong><span id="stato">Carico la mappa…</span><i><b id="barra"></b></i></div>
+<script type="module" src="app.js"></script>
+</body></html>
